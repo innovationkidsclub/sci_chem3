@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>เกมตีซอมบี้ ค้นหาสารตกตะกอน</title>
+    <!-- นำเข้าฟอนต์น่ารักๆ จาก Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-bg: linear-gradient(135deg, #ffb6c1 0%, #ffc0cb 50%, #87cefa 100%);
+            --panel-bg: rgba(255, 255, 255, 0.9);
+            --text-color: #555;
+            --accent-color: #ff6b81;
+            --hole-color: #8B4513;
+            --hole-inner: #5c2c09;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'Mitr', sans-serif;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: var(--primary-bg);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- Screens --- */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease;
+            z-index: 10;
+        }
+
+        .screen.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        /* --- Start & End Panels --- */
+        .panel {
+            background: var(--panel-bg);
+            padding: 30px 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+            max-width: 90%;
+            border: 4px dashed var(--accent-color);
+        }
+
+        .panel h1 {
+            color: var(--accent-color);
+            font-size: 36px;
+            margin-top: 0;
+            text-shadow: 2px 2px 0px #fff;
+        }
+
+        .panel h2 {
+            color: #4facfe;
+            font-size: 28px;
+        }
+
+        .panel p {
+            font-size: 18px;
+            color: var(--text-color);
+            line-height: 1.6;
+        }
+
+        .btn {
+            background: linear-gradient(to right, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            border: none;
+            padding: 15px 40px;
+            font-size: 24px;
+            color: #fff;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 15px rgba(255, 107, 129, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: 600;
+            margin-top: 20px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 20px rgba(255, 107, 129, 0.6);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        /* --- Game Screen UI --- */
+        #game-screen {
+            justify-content: flex-start;
+            padding-top: 20px;
+            z-index: 5;
+        }
+
+        .header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 90%;
+            max-width: 800px;
+            background: rgba(255,255,255,0.9);
+            padding: 15px 30px;
+            border-radius: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            margin-bottom: 20px;
+            border: 3px solid #fff;
+        }
+
+        .game-title-banner {
+            font-size: 26px;
+            font-weight: 600;
+            color: #ff6b81;
+            margin-bottom: 10px;
+            text-align: center;
+            text-shadow: 1px 1px 0px #fff;
+            width: 100%;
+            border-bottom: 2px dashed #fecfef;
+            padding-bottom: 10px;
+        }
+
+        .stats-container {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+        }
+
+        .stat {
+            font-size: 24px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .stat span {
+            color: var(--accent-color);
+            font-size: 28px;
+        }
+
+        /* --- Game Grid (Holes) --- */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            width: 90%;
+            max-width: 800px;
+            padding: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .hole-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            overflow: hidden;
+        }
+
+        .hole {
+            width: 90%;
+            height: 40%;
+            background: var(--hole-color);
+            border-radius: 50%;
+            position: absolute;
+            bottom: 10px;
+            box-shadow: inset 0 15px 25px var(--hole-inner), 0 5px 0 #602a06;
+            z-index: 2;
+        }
+
+        /* --- Zombie --- */
+        .zombie {
+            position: absolute;
+            bottom: -100%; /* ซ่อนอยู่ใต้หลุม */
+            width: 80%;
+            height: 80%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: bottom 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 1;
+            cursor: pointer;
+        }
+
+        .zombie.up {
+            bottom: 30%; /* โผล่ขึ้นมา */
+        }
+
+        .zombie-icon {
+            font-size: 80px;
+            line-height: 1;
+            margin-bottom: -15px; /* ให้มือซอมบี้บังป้ายนิดๆ */
+            z-index: 2;
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.3));
+        }
+
+        .chem-sign {
+            background: #fff;
+            border: 4px solid #f39c12;
+            border-radius: 12px;
+            padding: 8px 20px;
+            font-size: 28px;
+            font-weight: 600;
+            color: #d35400;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            z-index: 3;
+            text-align: center;
+            min-width: 120px;
+        }
+
+        /* --- Effects --- */
+        .sparkle {
+            position: absolute;
+            font-size: 30px;
+            pointer-events: none;
+            animation: floatUp 0.8s forwards;
+            z-index: 20;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-50px) scale(1.5); opacity: 0; }
+        }
+
+        .shake {
+            animation: shakeAnim 0.4s;
+            border-color: #e74c3c !important;
+            color: #e74c3c !important;
+        }
+
+        @keyframes shakeAnim {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+            75% { transform: translateX(-10px); }
+            100% { transform: translateX(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- หน้าจอเริ่มเกม -->
+    <div id="start-screen" class="screen active">
+        <div class="panel">
+            <h1>🧟 ตีซอมบี้ ค้นหาสารตกตะกอน 🧪</h1>
+            <p><strong>ภารกิจ:</strong> นักเคมีน้อย! ช่วยกันกำจัดซอมบี้ที่ถือ <u>สารที่ละลายน้ำไม่ได้ (สารตกตะกอน)</u></p>
+            <div style="text-align: left; background: #f9f9f9; padding: 15px; border-radius: 10px; margin: 15px 0;">
+                <ul style="margin: 0; padding-left: 20px; color: #4facfe;">
+                    <li>✔️ <strong>ตีถูก:</strong> (สารตกตะกอน/ละลายไม่ได้) <strong>+10 คะแนน</strong></li>
+                    <li>❌ <strong>ตีผิด:</strong> (สารละลายน้ำได้) <strong>-5 คะแนน</strong></li>
+                </ul>
+            </div>
+            <p>มีเวลาให้ 120 วินาที พร้อมแล้วไปลุยกันเลย!</p>
+            <button class="btn" onclick="startGame()">เริ่มเกมเลย! 🎮</button>
+        </div>
+    </div>
+
+    <!-- หน้าจอเล่นเกม -->
+    <div id="game-screen" class="screen">
+        <div class="header">
+            <div class="game-title-banner">เกมค้นหา สารตกตะกอน กับ พันธะไอออนิก</div>
+            <div class="stats-container">
+                <div class="stat">คะแนน: <span id="score-display">0</span></div>
+                <div class="stat">เวลา: <span id="time-display">120</span> วินาที</div>
+            </div>
+        </div>
+
+        <div class="grid" id="grid">
+            <!-- หลุมซอมบี้ 6 หลุม จะถูกสร้างด้วย JavaScript -->
+        </div>
+    </div>
+
+    <!-- หน้าจอจบเกม -->
+    <div id="game-over-screen" class="screen">
+        <div class="panel">
+            <h1>หมดเวลา! ⏰</h1>
+            <h2>คะแนนรวมของคุณคือ</h2>
+            <h1 style="font-size: 60px; margin: 10px 0;" id="final-score">0</h1>
+            <p>เก่งมากๆ เลยนักเคมีน้อย!</p>
+            <button class="btn" onclick="resetGame()">เล่นใหม่อีกครั้ง 🔄</button>
+        </div>
+    </div>
+
+    <script>
+        // --- ฐานข้อมูลสารเคมี ---
+        const solubleChemicals = [
+            { formula: 'NaCl', html: 'NaCl' },
+            { formula: 'KNO3', html: 'KNO<sub>3</sub>' },
+            { formula: 'NH4Cl', html: 'NH<sub>4</sub>Cl' },
+            { formula: 'Na2CO3', html: 'Na<sub>2</sub>CO<sub>3</sub>' },
+            { formula: 'MgSO4', html: 'MgSO<sub>4</sub>' },
+            { formula: 'KI', html: 'KI' },
+            { formula: 'Ca(NO3)2', html: 'Ca(NO<sub>3</sub>)<sub>2</sub>' },
+            { formula: 'CuSO4', html: 'CuSO<sub>4</sub>' },
+            { formula: 'LiCl', html: 'LiCl' },
+            { formula: 'CH3COONa', html: 'CH<sub>3</sub>COONa' },
+            { formula: 'NH4NO3', html: 'NH<sub>4</sub>NO<sub>3</sub>' },
+            { formula: 'CaCl2', html: 'CaCl<sub>2</sub>' },
+            { formula: 'NaOH', html: 'NaOH' },
+            { formula: 'KOH', html: 'KOH' },
+            { formula: 'BaCl2', html: 'BaCl<sub>2</sub>' },
+            { formula: 'Al2(SO4)3', html: 'Al<sub>2</sub>(SO<sub>4</sub>)<sub>3</sub>' },
+            { formula: 'ZnSO4', html: 'ZnSO<sub>4</sub>' },
+            { formula: 'Li2SO4', html: 'Li<sub>2</sub>SO<sub>4</sub>' },
+            { formula: 'Mg(NO3)2', html: 'Mg(NO<sub>3</sub>)<sub>2</sub>' },
+            { formula: 'FeSO4', html: 'FeSO<sub>4</sub>' }
+        ].map(item => ({ ...item, isSoluble: true }));
+
+        const insolubleChemicals = [
+            { formula: 'CaCO3', html: 'CaCO<sub>3</sub>' },
+            { formula: 'AgCl', html: 'AgCl' },
+            { formula: 'PbI2', html: 'PbI<sub>2</sub>' },
+            { formula: 'BaSO4', html: 'BaSO<sub>4</sub>' },
+            { formula: 'Mg(OH)2', html: 'Mg(OH)<sub>2</sub>' },
+            { formula: 'Fe(OH)3', html: 'Fe(OH)<sub>3</sub>' },
+            { formula: 'CuS', html: 'CuS' },
+            { formula: 'ZnCO3', html: 'ZnCO<sub>3</sub>' },
+            { formula: 'Ca3(PO4)2', html: 'Ca<sub>3</sub>(PO<sub>4</sub>)<sub>2</sub>' },
+            { formula: 'PbSO4', html: 'PbSO<sub>4</sub>' },
+            { formula: 'BaCO3', html: 'BaCO<sub>3</sub>' },
+            { formula: 'AgBr', html: 'AgBr' },
+            { formula: 'AgI', html: 'AgI' },
+            { formula: 'PbCl2', html: 'PbCl<sub>2</sub>' },
+            { formula: 'Al(OH)3', html: 'Al(OH)<sub>3</sub>' },
+            { formula: 'Cu(OH)2', html: 'Cu(OH)<sub>2</sub>' },
+            { formula: 'FeS', html: 'FeS' },
+            { formula: 'MgCO3', html: 'MgCO<sub>3</sub>' },
+            { formula: 'SrSO4', html: 'SrSO<sub>4</sub>' },
+            { formula: 'Ag2CO3', html: 'Ag<sub>2</sub>CO<sub>3</sub>' }
+        ].map(item => ({ ...item, isSoluble: false }));
+
+        const allChemicals = [...solubleChemicals, ...insolubleChemicals];
+
+        // --- ตัวแปรควบคุมเกม ---
+        let score = 0;
+        let timeLeft = 120;
+        let gameTimer;
+        let popupTimer;
+        const numHoles = 6;
+        let holesData = [];
+
+        // --- ตั้งค่าระบบเสียง (Web Audio API) ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'correct') {
+                // เสียงตีถูก (ปิ๊ง!)
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'wrong') {
+                // เสียงตีผิด (แป๊ด!)
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            }
+        }
+
+        // --- สร้างกระดานเกม ---
+        function createGrid() {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            holesData = [];
+
+            for (let i = 0; i < numHoles; i++) {
+                const container = document.createElement('div');
+                container.className = 'hole-container';
+                
+                const hole = document.createElement('div');
+                hole.className = 'hole';
+
+                const zombie = document.createElement('div');
+                zombie.className = 'zombie';
+                zombie.id = `zombie-${i}`;
+                zombie.onclick = () => hitZombie(i);
+
+                const icon = document.createElement('div');
+                icon.className = 'zombie-icon';
+                const cuteZombies = ['🧟', '🧟‍♂️', '🧟‍♀️', '🧛‍♂️', '👹']; // สุ่มหน้าตา
+                icon.innerText = cuteZombies[Math.floor(Math.random() * cuteZombies.length)];
+
+                const sign = document.createElement('div');
+                sign.className = 'chem-sign';
+                sign.id = `sign-${i}`;
+                sign.innerHTML = 'H<sub>2</sub>O';
+
+                zombie.appendChild(icon);
+                zombie.appendChild(sign);
+
+                container.appendChild(hole);
+                container.appendChild(zombie);
+                grid.appendChild(container);
+
+                holesData.push({
+                    element: zombie,
+                    signElement: sign,
+                    isUp: false,
+                    currentChem: null,
+                    timeout: null
+                });
+            }
+        }
+
+        // --- ระบบเริ่มเกม ---
+        function startGame() {
+            initAudio(); // เปิดใช้งานระบบเสียงเมื่อกดปุ่ม
+            createGrid();
+            score = 0;
+            timeLeft = 120;
+            updateScore();
+            updateTime();
+            
+            document.getElementById('start-screen').classList.remove('active');
+            document.getElementById('game-screen').classList.add('active');
+
+            // เริ่มตัวจับเวลา
+            gameTimer = setInterval(() => {
+                timeLeft--;
+                updateTime();
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+
+            // เริ่มการสุ่มซอมบี้โผล่
+            popupTimer = setInterval(popRandomZombie, 800);
+        }
+
+        // --- ระบบสุ่มซอมบี้โผล่ ---
+        function popRandomZombie() {
+            // หาหลุมที่ว่างอยู่
+            const emptyHoles = holesData.map((data, index) => ({ data, index })).filter(h => !h.data.isUp);
+            if (emptyHoles.length === 0) return;
+
+            // สุ่มหลุม
+            const randomHoleObj = emptyHoles[Math.floor(Math.random() * emptyHoles.length)];
+            const index = randomHoleObj.index;
+            const holeData = holesData[index];
+
+            // สุ่มสารเคมี (ให้โอกาสเจอละลายน้ำไม่ได้เยอะหน่อยเพื่อให้ได้คะแนน)
+            const randomChem = allChemicals[Math.floor(Math.random() * allChemicals.length)];
+
+            // อัปเดตข้อมูลหลุม
+            holeData.currentChem = randomChem;
+            holeData.signElement.innerHTML = randomChem.html;
+            holeData.signElement.classList.remove('shake'); // รีเซ็ตเอฟเฟค
+            holeData.isUp = true;
+            
+            // ทำให้โผล่
+            holeData.element.classList.add('up');
+
+            // ตั้งเวลาให้มุดลงถ้าไม่มีคนตี (สุ่มเวลาโผล่ 1.5 - 2.5 วินาที)
+            const stayTime = Math.random() * 1000 + 1500;
+            holeData.timeout = setTimeout(() => {
+                hideZombie(index);
+            }, stayTime);
+        }
+
+        // --- ซ่อนซอมบี้ ---
+        function hideZombie(index) {
+            const holeData = holesData[index];
+            holeData.element.classList.remove('up');
+            holeData.isUp = false;
+            if (holeData.timeout) {
+                clearTimeout(holeData.timeout);
+                holeData.timeout = null;
+            }
+        }
+
+        // --- เมื่อผู้เล่นตี (คลิก) ซอมบี้ ---
+        function hitZombie(index) {
+            const holeData = holesData[index];
+            if (!holeData.isUp) return; // ถ้ามุดอยู่ตีไม่ได้
+
+            const chem = holeData.currentChem;
+            
+            // เช็คกติกา: ตีตัวละลายน้ำไม่ได้ (isSoluble = false) ได้คะแนน
+            if (chem.isSoluble === false) {
+                // ถูกต้อง! ตีสารที่ละลายน้ำไม่ได้
+                score += 10;
+                playSound('correct');
+                showEffect(holeData.element.parentElement, '✨');
+                hideZombie(index); // ซ่อนทันที
+            } else {
+                // ผิด! ตีสารที่ละลายน้ำได้
+                score -= 5;
+                playSound('wrong');
+                holeData.signElement.classList.add('shake'); // สั่นป้าย
+                showEffect(holeData.element.parentElement, '❌');
+                // ซ่อนหลังจากสั่นเสร็จ
+                setTimeout(() => hideZombie(index), 400);
+            }
+            updateScore();
+        }
+
+        // --- แสดงเอฟเฟคเมื่อตี ---
+        function showEffect(parentElement, emoji) {
+            const effect = document.createElement('div');
+            effect.className = 'sparkle';
+            effect.innerText = emoji;
+            effect.style.left = '50%';
+            effect.style.top = '20%';
+            parentElement.appendChild(effect);
+
+            setTimeout(() => {
+                if (parentElement.contains(effect)) {
+                    parentElement.removeChild(effect);
+                }
+            }, 800);
+        }
+
+        // --- อัปเดต UI ---
+        function updateScore() {
+            document.getElementById('score-display').innerText = score;
+        }
+
+        function updateTime() {
+            document.getElementById('time-display').innerText = timeLeft;
+        }
+
+        // --- จบเกม ---
+        function endGame() {
+            clearInterval(gameTimer);
+            clearInterval(popupTimer);
+            
+            // ซ่อนซอมบี้ทุกตัว
+            holesData.forEach((_, index) => hideZombie(index));
+
+            document.getElementById('game-screen').classList.remove('active');
+            document.getElementById('game-over-screen').classList.add('active');
+            document.getElementById('final-score').innerText = score;
+        }
+
+        // --- เริ่มใหม่ ---
+        function resetGame() {
+            document.getElementById('game-over-screen').classList.remove('active');
+            startGame();
+        }
+    </script>
+</body>
+</html>
